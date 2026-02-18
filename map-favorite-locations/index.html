@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>お気に入りマップ</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: #f5f5f5;
+    }
+
+    header {
+      background: #2563eb;
+      color: white;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      z-index: 1000;
+    }
+
+    header h1 {
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .header-actions button {
+      background: rgba(255,255,255,0.2);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.3);
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: background 0.2s;
+    }
+
+    .header-actions button:hover {
+      background: rgba(255,255,255,0.35);
+    }
+
+    .main-container {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .sidebar {
+      width: 320px;
+      background: white;
+      border-right: 1px solid #e0e0e0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid #e0e0e0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sidebar-header h2 {
+      font-size: 0.95rem;
+      color: #333;
+    }
+
+    .sidebar-header .count {
+      background: #2563eb;
+      color: white;
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 10px;
+    }
+
+    .search-box {
+      padding: 10px 16px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .search-box input:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.15);
+    }
+
+    .favorites-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 0;
+    }
+
+    .favorite-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid #f0f0f0;
+      cursor: pointer;
+      transition: background 0.15s;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .favorite-item:hover {
+      background: #f8fafc;
+    }
+
+    .favorite-item .color-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-top: 3px;
+      flex-shrink: 0;
+    }
+
+    .favorite-item .info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .favorite-item .name {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: #222;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .favorite-item .description {
+      font-size: 0.78rem;
+      color: #888;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .favorite-item .coords {
+      font-size: 0.7rem;
+      color: #aaa;
+      margin-top: 3px;
+    }
+
+    .favorite-item .delete-btn {
+      background: none;
+      border: none;
+      color: #ccc;
+      cursor: pointer;
+      font-size: 1.1rem;
+      padding: 0 4px;
+      transition: color 0.15s;
+      flex-shrink: 0;
+    }
+
+    .favorite-item .delete-btn:hover {
+      color: #ef4444;
+    }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      color: #999;
+      text-align: center;
+    }
+
+    .empty-state .icon {
+      font-size: 2.5rem;
+      margin-bottom: 12px;
+    }
+
+    .empty-state p {
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+
+    #map {
+      flex: 1;
+      z-index: 1;
+    }
+
+    /* Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 2000;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      width: 380px;
+      max-width: 90vw;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+
+    .modal h3 {
+      font-size: 1.1rem;
+      margin-bottom: 16px;
+      color: #222;
+    }
+
+    .modal label {
+      display: block;
+      font-size: 0.8rem;
+      color: #666;
+      margin-bottom: 4px;
+      margin-top: 12px;
+    }
+
+    .modal label:first-of-type {
+      margin-top: 0;
+    }
+
+    .modal input,
+    .modal textarea {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      outline: none;
+      font-family: inherit;
+    }
+
+    .modal input:focus,
+    .modal textarea:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.15);
+    }
+
+    .modal textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    .color-picker {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .color-option {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 3px solid transparent;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+
+    .color-option:hover {
+      transform: scale(1.15);
+    }
+
+    .color-option.selected {
+      border-color: #333;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 20px;
+    }
+
+    .modal-actions button {
+      padding: 8px 20px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      border: none;
+    }
+
+    .btn-cancel {
+      background: #f0f0f0;
+      color: #555;
+    }
+
+    .btn-cancel:hover {
+      background: #e0e0e0;
+    }
+
+    .btn-save {
+      background: #2563eb;
+      color: white;
+    }
+
+    .btn-save:hover {
+      background: #1d4ed8;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #333;
+      color: white;
+      padding: 10px 24px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      z-index: 3000;
+      transition: transform 0.3s ease;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .main-container {
+        flex-direction: column-reverse;
+      }
+      .sidebar {
+        width: 100%;
+        height: 40vh;
+        border-right: none;
+        border-top: 1px solid #e0e0e0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>お気に入りマップ</h1>
+    <div class="header-actions">
+      <button id="btn-export">エクスポート</button>
+      <button id="btn-import">インポート</button>
+    </div>
+  </header>
+
+  <div class="main-container">
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <h2>お気に入り一覧</h2>
+        <span class="count" id="fav-count">0</span>
+      </div>
+      <div class="search-box">
+        <input type="text" id="search-input" placeholder="場所を検索...">
+      </div>
+      <div class="favorites-list" id="favorites-list"></div>
+    </div>
+    <div id="map"></div>
+  </div>
+
+  <!-- Add/Edit Modal -->
+  <div class="modal-overlay" id="modal-overlay">
+    <div class="modal">
+      <h3 id="modal-title">お気に入りを追加</h3>
+      <label>名前 *</label>
+      <input type="text" id="input-name" placeholder="例: 東京タワー">
+      <label>メモ</label>
+      <textarea id="input-description" placeholder="例: 展望台からの眺めが最高"></textarea>
+      <label>カラー</label>
+      <div class="color-picker" id="color-picker">
+        <div class="color-option selected" data-color="#ef4444" style="background:#ef4444"></div>
+        <div class="color-option" data-color="#f59e0b" style="background:#f59e0b"></div>
+        <div class="color-option" data-color="#22c55e" style="background:#22c55e"></div>
+        <div class="color-option" data-color="#3b82f6" style="background:#3b82f6"></div>
+        <div class="color-option" data-color="#8b5cf6" style="background:#8b5cf6"></div>
+        <div class="color-option" data-color="#ec4899" style="background:#ec4899"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" id="btn-modal-cancel">キャンセル</button>
+        <button class="btn-save" id="btn-modal-save">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden file input for import -->
+  <input type="file" id="file-import" accept=".json" style="display:none">
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // ===== State =====
+    const STORAGE_KEY = 'favorite-locations';
+    let favorites = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let markers = {};
+    let editingId = null;
+    let pendingLatLng = null;
+
+    // ===== Map Setup =====
+    const map = L.map('map').setView([35.6812, 139.7671], 12); // Tokyo default
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+    }).addTo(map);
+
+    // ===== Helpers =====
+    function generateId() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    function createIcon(color) {
+      return L.divIcon({
+        className: '',
+        html: `<svg width="28" height="40" viewBox="0 0 28 40" xmlns="http://www.w3.org/2000/svg">
+          <path d="M14 0C6.268 0 0 6.268 0 14c0 10.5 14 26 14 26s14-15.5 14-26C28 6.268 21.732 0 14 0z" fill="${color}"/>
+          <circle cx="14" cy="14" r="6" fill="white"/>
+        </svg>`,
+        iconSize: [28, 40],
+        iconAnchor: [14, 40],
+        popupAnchor: [0, -40],
+      });
+    }
+
+    // ===== Rendering =====
+    function saveFavorites() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(favorites));
+    }
+
+    function addMarkerToMap(fav) {
+      const marker = L.marker([fav.lat, fav.lng], { icon: createIcon(fav.color) })
+        .addTo(map)
+        .bindPopup(`<strong>${escapeHtml(fav.name)}</strong>${fav.description ? '<br>' + escapeHtml(fav.description) : ''}`);
+
+      marker.on('click', () => {
+        highlightListItem(fav.id);
+      });
+
+      markers[fav.id] = marker;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function renderMarkers() {
+      Object.values(markers).forEach(m => map.removeLayer(m));
+      markers = {};
+      favorites.forEach(fav => addMarkerToMap(fav));
+    }
+
+    function renderList(filter = '') {
+      const list = document.getElementById('favorites-list');
+      const filtered = filter
+        ? favorites.filter(f =>
+            f.name.toLowerCase().includes(filter.toLowerCase()) ||
+            (f.description && f.description.toLowerCase().includes(filter.toLowerCase()))
+          )
+        : favorites;
+
+      document.getElementById('fav-count').textContent = favorites.length;
+
+      if (filtered.length === 0) {
+        list.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">${filter ? '🔍' : '📍'}</div>
+            <p>${filter ? '一致する場所が見つかりません' : 'マップをクリックして<br>お気に入りの場所を追加しましょう'}</p>
+          </div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(fav => `
+        <div class="favorite-item" data-id="${fav.id}">
+          <div class="color-dot" style="background:${fav.color}"></div>
+          <div class="info">
+            <div class="name">${escapeHtml(fav.name)}</div>
+            ${fav.description ? `<div class="description">${escapeHtml(fav.description)}</div>` : ''}
+            <div class="coords">${fav.lat.toFixed(5)}, ${fav.lng.toFixed(5)}</div>
+          </div>
+          <button class="delete-btn" data-id="${fav.id}" title="削除">&times;</button>
+        </div>
+      `).join('');
+    }
+
+    function highlightListItem(id) {
+      document.querySelectorAll('.favorite-item').forEach(el => {
+        el.style.background = el.dataset.id === id ? '#eff6ff' : '';
+      });
+    }
+
+    function render(filter = '') {
+      renderMarkers();
+      renderList(filter);
+    }
+
+    // ===== Modal =====
+    function openModal(latLng, existingFav = null) {
+      editingId = existingFav ? existingFav.id : null;
+      pendingLatLng = latLng;
+
+      document.getElementById('modal-title').textContent =
+        existingFav ? 'お気に入りを編集' : 'お気に入りを追加';
+      document.getElementById('input-name').value = existingFav ? existingFav.name : '';
+      document.getElementById('input-description').value = existingFav ? existingFav.description : '';
+
+      const color = existingFav ? existingFav.color : '#ef4444';
+      document.querySelectorAll('.color-option').forEach(el => {
+        el.classList.toggle('selected', el.dataset.color === color);
+      });
+
+      document.getElementById('modal-overlay').classList.add('active');
+      setTimeout(() => document.getElementById('input-name').focus(), 100);
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.remove('active');
+      editingId = null;
+      pendingLatLng = null;
+    }
+
+    function saveFromModal() {
+      const name = document.getElementById('input-name').value.trim();
+      if (!name) {
+        document.getElementById('input-name').focus();
+        return;
+      }
+
+      const description = document.getElementById('input-description').value.trim();
+      const colorEl = document.querySelector('.color-option.selected');
+      const color = colorEl ? colorEl.dataset.color : '#ef4444';
+
+      if (editingId) {
+        const idx = favorites.findIndex(f => f.id === editingId);
+        if (idx !== -1) {
+          favorites[idx] = { ...favorites[idx], name, description, color };
+        }
+        showToast('更新しました');
+      } else {
+        favorites.push({
+          id: generateId(),
+          name,
+          description,
+          color,
+          lat: pendingLatLng.lat,
+          lng: pendingLatLng.lng,
+          createdAt: new Date().toISOString(),
+        });
+        showToast('追加しました');
+      }
+
+      saveFavorites();
+      render(document.getElementById('search-input').value);
+      closeModal();
+    }
+
+    // ===== Event Listeners =====
+
+    // Map click -> add favorite
+    map.on('click', (e) => {
+      openModal(e.latlng);
+    });
+
+    // Color picker
+    document.getElementById('color-picker').addEventListener('click', (e) => {
+      const option = e.target.closest('.color-option');
+      if (!option) return;
+      document.querySelectorAll('.color-option').forEach(el => el.classList.remove('selected'));
+      option.classList.add('selected');
+    });
+
+    // Modal buttons
+    document.getElementById('btn-modal-save').addEventListener('click', saveFromModal);
+    document.getElementById('btn-modal-cancel').addEventListener('click', closeModal);
+    document.getElementById('modal-overlay').addEventListener('click', (e) => {
+      if (e.target === e.target.closest('.modal-overlay')) closeModal();
+    });
+
+    // Enter key in modal
+    document.getElementById('input-name').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') saveFromModal();
+    });
+
+    // Sidebar list click
+    document.getElementById('favorites-list').addEventListener('click', (e) => {
+      // Delete button
+      const deleteBtn = e.target.closest('.delete-btn');
+      if (deleteBtn) {
+        const id = deleteBtn.dataset.id;
+        if (confirm('この場所を削除しますか？')) {
+          favorites = favorites.filter(f => f.id !== id);
+          saveFavorites();
+          render(document.getElementById('search-input').value);
+          showToast('削除しました');
+        }
+        return;
+      }
+
+      // Item click -> fly to location
+      const item = e.target.closest('.favorite-item');
+      if (item) {
+        const fav = favorites.find(f => f.id === item.dataset.id);
+        if (fav) {
+          map.flyTo([fav.lat, fav.lng], 16, { duration: 0.8 });
+          markers[fav.id]?.openPopup();
+          highlightListItem(fav.id);
+        }
+      }
+    });
+
+    // Double-click list item -> edit
+    document.getElementById('favorites-list').addEventListener('dblclick', (e) => {
+      const item = e.target.closest('.favorite-item');
+      if (item) {
+        const fav = favorites.find(f => f.id === item.dataset.id);
+        if (fav) {
+          openModal({ lat: fav.lat, lng: fav.lng }, fav);
+        }
+      }
+    });
+
+    // Search
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      renderList(e.target.value);
+    });
+
+    // Export
+    document.getElementById('btn-export').addEventListener('click', () => {
+      if (favorites.length === 0) {
+        showToast('エクスポートするデータがありません');
+        return;
+      }
+      const blob = new Blob([JSON.stringify(favorites, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `favorite-locations-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('エクスポートしました');
+    });
+
+    // Import
+    document.getElementById('btn-import').addEventListener('click', () => {
+      document.getElementById('file-import').click();
+    });
+
+    document.getElementById('file-import').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!Array.isArray(data)) throw new Error('Invalid format');
+
+          const valid = data.filter(d => d.name && typeof d.lat === 'number' && typeof d.lng === 'number');
+          if (valid.length === 0) {
+            showToast('有効なデータが見つかりません');
+            return;
+          }
+
+          const imported = valid.map(d => ({
+            id: d.id || generateId(),
+            name: d.name,
+            description: d.description || '',
+            color: d.color || '#ef4444',
+            lat: d.lat,
+            lng: d.lng,
+            createdAt: d.createdAt || new Date().toISOString(),
+          }));
+
+          // Merge (skip duplicates by id)
+          const existingIds = new Set(favorites.map(f => f.id));
+          const newItems = imported.filter(d => !existingIds.has(d.id));
+          favorites = [...favorites, ...newItems];
+          saveFavorites();
+          render();
+
+          if (favorites.length > 0) {
+            const bounds = L.latLngBounds(favorites.map(f => [f.lat, f.lng]));
+            map.fitBounds(bounds, { padding: [40, 40] });
+          }
+
+          showToast(`${newItems.length}件インポートしました`);
+        } catch {
+          showToast('ファイルの読み込みに失敗しました');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // ===== Initial Render =====
+    render();
+
+    // Fit bounds if we have favorites
+    if (favorites.length > 0) {
+      const bounds = L.latLngBounds(favorites.map(f => [f.lat, f.lng]));
+      map.fitBounds(bounds, { padding: [40, 40] });
+    }
+  </script>
+</body>
+</html>
